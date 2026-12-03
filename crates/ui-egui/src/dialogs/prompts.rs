@@ -11,8 +11,6 @@ use super::PdfCraftApp;
 pub(crate) struct OpenPrompts {
     /// The Full Screen question and the document it is about.
     pub(crate) full_screen: Option<(DialogId, DocId)>,
-    /// The Revert question.
-    pub(crate) revert: Option<DialogId>,
     /// The question about opening `pending_link`.
     pub(crate) link: Option<DialogId>,
     /// The question about opening `pending_remote_link`.
@@ -62,21 +60,6 @@ impl PdfCraftApp {
         .instance("full-screen");
         let dialog = self.dialogs.open(prompt);
         self.prompts.full_screen = Some((dialog, id));
-    }
-
-    /// "Revert" over the active document: Proceed runs `revert_active`.
-    pub(crate) fn ask_revert(&mut self) {
-        let name = self.active_ids().and_then(|(_, id)| self.session.get(id)).map(|d| d.name.clone()).unwrap_or_default();
-        let message = crate::i18n::fmt(
-            tl!("Revert to the previously saved version of “{name}”? Changes since then can't be undone afterwards."),
-            &[("name", &name)],
-        );
-        let prompt = StandardPrompt::custom(message)
-            .title(tl!("Revert"))
-            .button(PromptChoice::Proceed, tl!("Revert"))
-            .button(PromptChoice::Cancel, tl!("Cancel"))
-            .instance("revert");
-        self.prompts.revert = Some(self.dialogs.open(prompt));
     }
 
     /// "Open this web page?" when a document's link, button or script asks to open an address (#90, #91). Shows
@@ -161,14 +144,6 @@ impl PdfCraftApp {
                 // The document was closed before an answer: nothing to ask any more.
                 self.dialogs.cancel_by_id(ctx, dialog);
                 self.prompts.full_screen = None;
-            }
-        }
-        if let Some(dialog) = self.prompts.revert
-            && let Some(go) = proceeded(self.dialogs.take_by_id::<StandardPrompt>(dialog))
-        {
-            self.prompts.revert = None;
-            if go {
-                self.revert_active(ctx);
             }
         }
         if let Some(dialog) = self.prompts.link {

@@ -51,7 +51,6 @@ impl PdfCraftApp {
     }
 
     /// File ▸ Revert on the active document: asks, and reverts it unless the user cancels.
-    // PLAN: the `file.revert` command (commands.rs, owner pdf-hub) calls this in place of the `Dialog::Revert` confirmation.
     pub fn request_revert(&mut self, ctx: &egui::Context) {
         let Some((_, id)) = self.active_ids() else { return };
         self.begin_close(ctx, CloseScope::Revert, vec![id]);
@@ -262,23 +261,8 @@ impl PdfCraftApp {
         }
         let name = self.session.get(doc).map(|d| d.name.clone()).unwrap_or_default();
         let shown = crate::dialogs::shorten_middle(&name, 80);
-        // Production asks about each document in turn, with no Apply to All box (`remaining(1)` leaves it out).
-        // The question as production words it, on every platform: the name in the title, the consequence as a note.
-        let dialog = UnsavedChangesDialog::new(scope, shown.clone()).remaining(1);
-        let dialog = if scope == CloseScope::Revert {
-            dialog
-        } else {
-            let template = match scope {
-                CloseScope::Quit => tl!("Save changes to “{name}” before quitting?"),
-                _ => tl!("Save changes to “{name}” before closing?"),
-            };
-            dialog
-                .document_wording(true)
-                .title(crate::i18n::fmt(template, &[("name", &shown)]))
-                .message(tl!("Your changes will be lost if you don't save them."))
-                .icon(craft::behavior::IconId::new("save"))
-                .dont_save_label(tl!("Don't save"))
-        };
+        // Each document is asked about in turn, with no Apply to All box (`remaining(1)` leaves it out).
+        let dialog = UnsavedChangesDialog::new(scope, shown).document_wording(true).remaining(1);
         self.close_guard_dialog = Some(self.dialogs.open(dialog));
     }
 
